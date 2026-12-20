@@ -13,9 +13,10 @@ class FaceDetector(context: Context) {
     fun loadModelFromAssets(
         fileName: String = "2.5g_bnkps.onnx"
     ) {
-        val modelBytes = context.assets.open(fileName).use {
-            it.readBytes()
-        }
+    val inputStream = context.assets.open(fileName)
+val modelBytes = inputStream.use { stream ->
+    stream.readBytes()
+}
 
         val options = OrtSession.SessionOptions()
 

@@ -1,0 +1,52 @@
+
+package com.faceswapstudio
+
+import android.graphics.Bitmap
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import java.nio.FloatBuffer
+
+class FaceSwapEngine {
+
+    private val environment = OrtEnvironment.getEnvironment()
+
+    private var session: OrtSession? = null
+
+    fun loadModel(modelBytes: ByteArray) {
+        session = environment.createSession(modelBytes)
+    }
+
+    fun isReady(): Boolean {
+        return session != null
+    }
+
+    fun close() {
+        session?.close()
+        session = null
+    }
+
+    fun prepareImage(bitmap: Bitmap): FloatArray {
+        val resized = Bitmap.createScaledBitmap(bitmap, 128, 128, true)
+        val pixels = FloatArray(3 * 128 * 128)
+
+        for (y in 0 until 128) {
+            for (x in 0 until 128) {
+                val pixel = resized.getPixel(x, y)
+
+                val index = y * 128 + x
+
+                pixels[index] =
+                    ((pixel shr 16 and 255) / 127.5f) - 1f
+
+                pixels[128 * 128 + index] =
+                    ((pixel shr 8 and 255) / 127.5f) - 1f
+
+                pixels[2 * 128 * 128 + index] =
+                    ((pixel and 255) / 127.5f) - 1f
+            }
+        }
+
+        return pixels
+    }
+}

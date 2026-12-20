@@ -1,11 +1,11 @@
-
 package com.faceswapstudio
 
 import android.content.Context
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import java.io.ByteArrayOutputStream
 
-class FaceDetector(context: Context) {
+class FaceDetector(private val context: Context) {
 
     private val environment = OrtEnvironment.getEnvironment()
     private var session: OrtSession? = null
@@ -13,10 +13,22 @@ class FaceDetector(context: Context) {
     fun loadModelFromAssets(
         fileName: String = "2.5g_bnkps.onnx"
     ) {
-    val inputStream = context.assets.open(fileName)
-val modelBytes = inputStream.use { stream ->
-    stream.readBytes()
-}
+        val modelBytes: ByteArray =
+            context.assets.open(fileName).use { stream ->
+
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+
+                while (true) {
+                    val count = stream.read(buffer)
+
+                    if (count < 0) break
+
+                    output.write(buffer, 0, count)
+                }
+
+                output.toByteArray()
+            }
 
         val options = OrtSession.SessionOptions()
 

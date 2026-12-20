@@ -1,0 +1,34 @@
+
+package com.faceswapstudio
+
+import android.content.Context
+import android.net.Uri
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+
+class VideoProcessor(private val context: Context) {
+
+    private val retriever = MediaMetadataRetriever()
+
+    fun openVideo(uri: Uri) {
+        retriever.setDataSource(context, uri)
+    }
+
+    fun getDuration(): Long {
+        val duration = retriever.extractMetadata(
+            MediaMetadataRetriever.METADATA_KEY_DURATION
+        )
+        return duration?.toLongOrNull() ?: 0L
+    }
+
+    fun getFrame(timeUs: Long): Bitmap? {
+        return retriever.getFrameAtTime(
+            timeUs,
+            MediaMetadataRetriever.OPTION_CLOSEST
+        )
+    }
+
+    fun close() {
+        retriever.release()
+    }
+}

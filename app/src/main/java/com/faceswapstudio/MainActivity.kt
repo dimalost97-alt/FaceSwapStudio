@@ -1,9 +1,12 @@
 
 package com.faceswapstudio
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -25,8 +28,16 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun FaceSwapScreen() {
-    var videoSelected by remember { mutableStateOf(false) }
-    var photoSelected by remember { mutableStateOf(false) }
+    var videoUri by remember { mutableStateOf<Uri?>(null) }
+    var photoUri by remember { mutableStateOf<Uri?>(null) }
+
+    val videoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri -> videoUri = uri }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri -> photoUri = uri }
 
     MaterialTheme {
         Surface(
@@ -49,7 +60,7 @@ fun FaceSwapScreen() {
                 Spacer(modifier = Modifier.height(35.dp))
 
                 Button(
-                    onClick = { videoSelected = true },
+                    onClick = { videoPicker.launch("video/*") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
@@ -57,14 +68,15 @@ fun FaceSwapScreen() {
                 }
 
                 Text(
-                    if (videoSelected) "Видео выбрано" else "Видео не выбрано",
+                    if (videoUri != null) "Видео загружено ✓"
+                    else "Видео не выбрано",
                     color = Color.LightGray
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Button(
-                    onClick = { photoSelected = true },
+                    onClick = { photoPicker.launch("image/*") },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
@@ -72,7 +84,8 @@ fun FaceSwapScreen() {
                 }
 
                 Text(
-                    if (photoSelected) "Фото выбрано" else "Фото не выбрано",
+                    if (photoUri != null) "Фотография загружена ✓"
+                    else "Фото не выбрано",
                     color = Color.LightGray
                 )
 
@@ -80,7 +93,7 @@ fun FaceSwapScreen() {
 
                 Button(
                     onClick = {},
-                    enabled = videoSelected && photoSelected,
+                    enabled = videoUri != null && photoUri != null,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 ) {
@@ -90,3 +103,4 @@ fun FaceSwapScreen() {
         }
     }
 }
+

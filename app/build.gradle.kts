@@ -43,3 +43,4 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")

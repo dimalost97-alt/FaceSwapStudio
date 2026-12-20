@@ -1,0 +1,59 @@
+
+package com.faceswapstudio
+
+import android.graphics.RectF
+import kotlin.math.abs
+
+class FaceTracker {
+
+    data class TrackedFace(
+        val id: Int,
+        var bounds: RectF,
+        var lastSeenFrame: Int
+    )
+
+    private val faces = mutableListOf<TrackedFace>()
+    private var nextId = 1
+
+    fun update(
+        detectedFaces: List<RectF>,
+        frameNumber: Int
+    ): List<TrackedFace> {
+
+        val updated = mutableListOf<TrackedFace>()
+
+        for (rect in detectedFaces) {
+            val existing = faces.minByOrNull {
+                abs(it.bounds.centerX() - rect.centerX()) +
+                abs(it.bounds.centerY() - rect.centerY())
+            }
+
+            if (existing != null &&
+                abs(existing.bounds.centerX() - rect.centerX()) < 100
+            ) {
+                existing.bounds = RectF(rect)
+                existing.lastSeenFrame = frameNumber
+                updated.add(existing)
+            } else {
+                val face = TrackedFace(
+                    nextId++,
+                    RectF(rect),
+                    frameNumber
+                )
+                faces.add(face)
+                updated.add(face)
+            }
+        }
+
+        faces.removeAll {
+            frameNumber - it.lastSeenFrame > 10
+        }
+
+        return updated
+    }
+
+    fun reset() {
+        faces.clear()
+        nextId = 1
+    }
+}

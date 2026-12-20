@@ -16,10 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         setContent {
             FaceSwapScreen()
         }
@@ -30,14 +33,18 @@ class MainActivity : ComponentActivity() {
 fun FaceSwapScreen() {
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
+    var modelStatus by remember { mutableStateOf("Модель ещё не проверена") }
+    var checking by remember { mutableStateOf(false) }
 
     val videoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { uri -> videoUri = uri }
+    ) { videoUri = it }
 
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { uri -> photoUri = uri }
+    ) { photoUri = it }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     MaterialTheme {
         Surface(
@@ -57,12 +64,11 @@ fun FaceSwapScreen() {
                     fontSize = 30.sp
                 )
 
-                Spacer(modifier = Modifier.height(35.dp))
+                Spacer(modifier = Modifier.height(30.dp))
 
                 Button(
                     onClick = { videoPicker.launch("video/*") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Выбрать видео")
                 }
@@ -73,12 +79,11 @@ fun FaceSwapScreen() {
                     color = Color.LightGray
                 )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Button(
                     onClick = { photoPicker.launch("image/*") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Выбрать фотографию лица")
                 }
@@ -89,13 +94,50 @@ fun FaceSwapScreen() {
                     color = Color.LightGray
                 )
 
-                Spacer(modifier = Modifier.height(35.dp))
+                Spacer(modifier = Modifier.height(25.dp))
+
+                Button(
+                    onClick = {
+                        checking = true
+                        modelStatus = "Проверяем модель..."
+
+                        Thread {
+                            val result = try {
+                                val detector = FaceDetector(context)
+                                detector.loadModelFromAssets()
+                                val info = detector.getModelInfo()
+                                detector.close()
+                                "Модель загружена успешно!\n$info"
+                            } catch (e: Exception) {
+                                "Ошибка загрузки модели:\n${e.message}"
+                            }
+
+                            android.os.Handler(context.mainLooper).post {
+                                modelStatus = result
+                                checking = false
+                            }
+                        }.start()
+                    },
+                    enabled = !checking,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Проверить модель лица")
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    modelStatus,
+                    color = Color(0xFFB8E6C1),
+                    fontSize = 13.sp
+                )
+
+                Spacer(modifier = Modifier.height(25.dp))
 
                 Button(
                     onClick = {},
                     enabled = videoUri != null && photoUri != null,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Заменить лицо")
                 }
@@ -103,4 +145,3 @@ fun FaceSwapScreen() {
         }
     }
 }
-

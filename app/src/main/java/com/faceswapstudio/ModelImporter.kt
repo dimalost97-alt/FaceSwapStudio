@@ -11,45 +11,69 @@ import ai.onnxruntime.TensorInfo
 
 class ModelImporter(private val context: Context) {
 
-    // Импорт основной модели GHOST
+    private val modelsDir =
+        File(context.filesDir, "models")
+
+    private fun modelFile(name: String) =
+        File(modelsDir, name)
+
     fun importModel(uri: Uri): File {
-        val modelsDir = File(context.filesDir, "models")
-
-        if (!modelsDir.exists()) {
-            modelsDir.mkdirs()
-        }
-
-        val destination = File(modelsDir, "ghost_1_256.onnx")
-
-        val input = context.contentResolver.openInputStream(uri)
-            ?: throw IllegalStateException("Не удалось открыть файл модели")
-
-        input.use { source ->
-            FileOutputStream(destination).use { output ->
-                source.copyTo(output)
-            }
-        }
-
-        if (!destination.exists() || destination.length() < 100_000_000L) {
-            throw IllegalStateException("Файл модели скопирован не полностью")
-        }
-
-        return destination
+        return importFile(uri, "ghost_1_256.onnx")
     }
 
-    // Проверка модели и подробный вывод входов/выходов
-    fun checkModel(): String {
-        val model = File(
-            context.filesDir,
-            "models/ghost_1_256.onnx"
-        )
+    fun importCrossfaceModel(uri: Uri): File {
+        return importFile(uri, "crossface_ghost.onnx")
+    }
 
-        if (!model.exists()) {
-            return "Модель GHOST не найдена"
+    private fun importFile(uri: Uri, name: String): File {
+        if (!modelsDir.exists() && !modelsDir.mkdirs()) {
+            throw IllegalStateException("Не удалось создать папку моделей")
         }
 
-        if (model.length() < 100_000_000L) {
-            return "Ошибка: файл модели слишком маленький"
+        val destination = modelFile(name)
+        val temp = File(modelsDir, "$name.tmp")
+
+        try {
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("Не удалось открыть файл")
+
+            input.use { source ->
+                FileOutputStream(temp).use { output ->
+                    source.copyTo(output)
+                    output.fd.sync()
+                }
+            }
+
+            if (!temp.exists() || temp.length() < 1_000_000L) {
+                throw IllegalStateException("Файл слишком маленький")
+            }
+
+            if (destination.exists()) destination.delete()
+
+            if (!temp.renameTo(destination)) {
+                throw IllegalStateException("Не удалось сохранить модель")
+            }
+
+            return destination
+        } catch (e: Exception) {
+            temp.delete()
+            throw e
+        }
+    }
+
+    fun checkModel(): String {
+        return checkFile("ghost_1_256.onnx", "GHOST")
+    }
+
+    fun checkCrossfaceModel(): String {
+        return checkFile("crossface_ghost.onnx", "CROSSFACE GHOST")
+    }
+
+    private fun checkFile(name: String, title: String): String {
+        val model = modelFile(name)
+
+        if (!model.exists()) {
+            return "$title не найдена"
         }
 
         val environment = OrtEnvironment.getEnvironment()
@@ -62,54 +86,33 @@ class ModelImporter(private val context: Context) {
                     model.absolutePath,
                     options
                 ).use { session ->
-
                     buildString {
-                        appendLine("GHOST открыта успешно!")
+                        appendLine("$title открыта успешно!")
                         appendLine("Размер: ${model.length() / 1048576} МБ")
                         appendLine()
-
-                        appendLine("========== ВХОДЫ ==========")
+                        appendLine("ВХОДЫ:")
 
                         session.inputInfo.forEach { (name, node) ->
                             val tensor = node.info as? TensorInfo
-
                             appendLine("Имя: $name")
-
-                            if (tensor != null) {
-                                appendLine("Тип: ${tensor.type}")
-                                appendLine("Размерность: ${tensor.shape.contentToString()}")
-                            } else {
-                                appendLine("Информация: ${node.info}")
-                            }
-
-                            appendLine()
+                            appendLine("Информация: ${tensor ?: node.info}")
                         }
 
-                        appendLine("========== ВЫХОДЫ ==========")
+                        appendLine()
+                        appendLine("ВЫХОДЫ:")
 
                         session.outputInfo.forEach { (name, node) ->
                             val tensor = node.info as? TensorInfo
-
                             appendLine("Имя: $name")
-
-                            if (tensor != null) {
-                                appendLine("Тип: ${tensor.type}")
-                                appendLine("Размерность: ${tensor.shape.contentToString()}")
-                            } else {
-                                appendLine("Информация: ${node.info}")
-                            }
-
-                            appendLine()
+                            appendLine("Информация: ${tensor ?: node.info}")
                         }
-
-                        appendLine("===========================")
                     }
                 }
             } finally {
                 options.close()
             }
         } catch (e: Exception) {
-            "Ошибка открытия GHOST:\n${e.message}"
+            "Ошибка $title:\n${e.message}"
         }
     }
 }

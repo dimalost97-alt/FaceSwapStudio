@@ -45,23 +45,32 @@ class FaceDetector(private val context: Context) {
 
     fun isModelLoaded(): Boolean {
         return session != null
+    
+        fun getModelInfo(): String {
+    val currentSession = session
+        ?: return "Модель не загружена"
+
+    return buildString {
+        appendLine("SCRFD загружена")
+        appendLine("ВХОДЫ:")
+
+        currentSession.inputInfo.forEach { (name, node) ->
+            val info = node.info
+            if (info is TensorInfo) {
+                appendLine("$name: ${info.shape.contentToString()}")
+            }
+        }
+
+        appendLine("ВЫХОДЫ:")
+
+        currentSession.outputInfo.forEach { (name, node) ->
+            val info = node.info
+            if (info is TensorInfo) {
+                appendLine("$name: ${info.shape.contentToString()}")
+            }
+        }
     }
-
-    fun getModelInfo(): String {
-        val currentSession = session
-            ?: return "Модель не загружена"
-
-        return buildString {
-            appendLine("SCRFD загружена")
-            appendLine("Входы:")
-            currentSession.inputNames.forEach {
-                appendLine(it)
-            }
-
-            appendLine("Выходы:")
-            currentSession.outputNames.forEach {
-                appendLine(it)
-            }
+    }
         }
     }
 

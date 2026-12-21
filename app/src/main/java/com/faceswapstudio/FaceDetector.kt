@@ -1,5 +1,6 @@
 package com.faceswapstudio
 
+import ai.onnxruntime.TensorInfo
 import android.content.Context
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession

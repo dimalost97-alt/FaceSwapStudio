@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
 @Composable
 fun FaceSwapScreen() {
     var videoUri by remember { mutableStateOf<Uri?>(null) }
@@ -39,17 +40,17 @@ fun FaceSwapScreen() {
     var alignedPreview by remember {
         mutableStateOf<android.graphics.Bitmap?>(null)
     }
-    var videoUri by remember { mutableStateOf<Uri?>(null) }
-    var photoUri by remember { mutableStateOf<Uri?>(null) }
+
     var modelStatus by remember {
-       var alignedPreview by remember {
-    mutableStateOf<android.graphics.Bitmap?>(null)
-       }
         mutableStateOf("Модель ещё не проверена")
     }
-    var checking by remember { mutableStateOf(false) }
+
+    var checking by remember {
+        mutableStateOf(false)
+    }
 
     val context = LocalContext.current
+
 
     val videoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()

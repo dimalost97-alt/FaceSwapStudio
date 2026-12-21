@@ -221,9 +221,6 @@ Thread {
         checking = false
     }
 }.start()
-
-                }
-            }.start()
         }
     },
     enabled = photoUri != null && !checking,

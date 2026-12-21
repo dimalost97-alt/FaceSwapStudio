@@ -32,9 +32,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun FaceSwapScreen() {var alignedPreview by remember {
-    mutableStateOf<android.graphics.Bitmap?>(null)
-}
+fun FaceSwapScreen() {
+    var videoUri by remember { mutableStateOf<Uri?>(null) }
+    var photoUri by remember { mutableStateOf<Uri?>(null) }
+
+    var alignedPreview by remember {
+        mutableStateOf<android.graphics.Bitmap?>(null)
+    }
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     var modelStatus by remember {

@@ -80,14 +80,15 @@ fun FaceSwapScreen() {
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
-
-                Button(
-                    onClick = { photoPicker.launch("image/*") },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Выбрать фотографию лица")
-                }
-
+Button(
+    onClick = {
+        modelStatus = "Видео и фотография готовы. Движок замены лица ещё подключается."
+    },
+    enabled = true,
+    modifier = Modifier.fillMaxWidth()
+) {
+    Text("Заменить лицо")
+}
                 Text(
                     if (photoUri != null) "Фотография загружена ✓"
                     else "Фото не выбрано",

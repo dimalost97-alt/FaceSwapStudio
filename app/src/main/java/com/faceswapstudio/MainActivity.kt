@@ -171,52 +171,57 @@ fun FaceSwapScreen() {
             checking = true
             modelStatus = "Ищем лицо на фотографии..."
 
-            Thread {
-                val result = try {
-                    val bitmap = context.contentResolver
-                        .openInputStream(selectedPhoto)
-                        ?.use { stream ->
-                            android.graphics.BitmapFactory.decodeStream(stream)
-                        }
-                        ?: throw Exception("Не удалось открыть фотографию")
+            
+Thread {
+    val result = try {
+        val bitmap = context.contentResolver
+            .openInputStream(selectedPhoto)
+            ?.use { stream ->
+                android.graphics.BitmapFactory.decodeStream(stream)
+            }
+            ?: throw Exception("Не удалось открыть фотографию")
 
-                    val detector = FaceDetector(context)
-                    val aligner = FaceAligner()
+        val detector = FaceDetector(context)
 
-if (faces.isNotEmpty()) {
-    val alignedFace = aligner.alignFace(
-        bitmap,
-        faces[0]
-    )
+        try {
+            detector.loadModelFromAssets()
 
-    val alignedWidth = alignedFace.width
-    val alignedHeight = alignedFace.height
+            val faces: List<DetectedFace> =
+                detector.detectFaces(bitmap)
 
-    alignedFace.recycle()
+            if (faces.isNotEmpty()) {
+                val aligner = FaceAligner()
 
-    "Найдено лиц: ${faces.size}\n" +
-    "Выравнивание успешно!\n" +
-    "Размер: ${alignedWidth}x${alignedHeight}"
-} else {
-    "Лицо не найдено"
-}
+                val alignedFace = aligner.alignFace(
+                    bitmap,
+                    faces[0]
+                )
 
-                    try {
-                        detector.loadModelFromAssets()
-                        val faces = detector.detectFaces(bitmap)
+                val width = alignedFace.width
+                val height = alignedFace.height
 
-                        "Найдено лиц: ${faces.size}"
-                    } finally {
-                        detector.close()
-                        bitmap.recycle()
-                    }
-                } catch (e: Exception) {
-                    "Ошибка: ${e.message}"
-                }
+                alignedFace.recycle()
 
-                android.os.Handler(context.mainLooper).post {
-                    modelStatus = result
-                    checking = false
+                "Найдено лиц: ${faces.size}\n" +
+                "Выравнивание успешно!\n" +
+                "Размер: ${width}x${height}"
+            } else {
+                "Лицо не найдено"
+            }
+        } finally {
+            detector.close()
+            bitmap.recycle()
+        }
+    } catch (e: Exception) {
+        "Ошибка: ${e.message}"
+    }
+
+    android.os.Handler(context.mainLooper).post {
+        modelStatus = result
+        checking = false
+    }
+}.start()
+
                 }
             }.start()
         }

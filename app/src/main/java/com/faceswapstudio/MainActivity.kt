@@ -181,6 +181,25 @@ fun FaceSwapScreen() {
                         ?: throw Exception("Не удалось открыть фотографию")
 
                     val detector = FaceDetector(context)
+                    val aligner = FaceAligner()
+
+if (faces.isNotEmpty()) {
+    val alignedFace = aligner.alignFace(
+        bitmap,
+        faces[0]
+    )
+
+    val alignedWidth = alignedFace.width
+    val alignedHeight = alignedFace.height
+
+    alignedFace.recycle()
+
+    "Найдено лиц: ${faces.size}\n" +
+    "Выравнивание успешно!\n" +
+    "Размер: ${alignedWidth}x${alignedHeight}"
+} else {
+    "Лицо не найдено"
+}
 
                     try {
                         detector.loadModelFromAssets()

@@ -8,21 +8,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
             FaceSwapScreen()
         }
@@ -33,18 +30,24 @@ class MainActivity : ComponentActivity() {
 fun FaceSwapScreen() {
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
-    var modelStatus by remember { mutableStateOf("Модель ещё не проверена") }
+    var modelStatus by remember {
+        mutableStateOf("Модель ещё не проверена")
+    }
     var checking by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
 
     val videoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { videoUri = it }
+    ) {
+        videoUri = it
+    }
 
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { photoUri = it }
-
-    val context = androidx.compose.ui.platform.LocalContext.current
+    ) {
+        photoUri = it
+    }
 
     MaterialTheme {
         Surface(
@@ -67,31 +70,38 @@ fun FaceSwapScreen() {
                 Spacer(modifier = Modifier.height(30.dp))
 
                 Button(
-                    onClick = { videoPicker.launch("video/*") },
+                    onClick = {
+                        videoPicker.launch("video/*")
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Выбрать видео")
                 }
 
                 Text(
-                    if (videoUri != null) "Видео загружено ✓"
-                    else "Видео не выбрано",
+                    if (videoUri != null)
+                        "Видео загружено ✓"
+                    else
+                        "Видео не выбрано",
                     color = Color.LightGray
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
-Button(
-    onClick = {
-        modelStatus = "Видео и фотография готовы. Движок замены лица ещё подключается."
-    },
-    enabled = true,
-    modifier = Modifier.fillMaxWidth()
-) {
-    Text("Заменить лицо")
-}
+
+                Button(
+                    onClick = {
+                        photoPicker.launch("image/*")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Выбрать фотографию лица")
+                }
+
                 Text(
-                    if (photoUri != null) "Фотография загружена ✓"
-                    else "Фото не выбрано",
+                    if (photoUri != null)
+                        "Фотография загружена ✓"
+                    else
+                        "Фото не выбрано",
                     color = Color.LightGray
                 )
 
@@ -108,12 +118,15 @@ Button(
                                 detector.loadModelFromAssets()
                                 val info = detector.getModelInfo()
                                 detector.close()
+
                                 "Модель загружена успешно!\n$info"
                             } catch (e: Exception) {
                                 "Ошибка загрузки модели:\n${e.message}"
                             }
 
-                            android.os.Handler(context.mainLooper).post {
+                            android.os.Handler(
+                                context.mainLooper
+                            ).post {
                                 modelStatus = result
                                 checking = false
                             }
@@ -136,7 +149,10 @@ Button(
                 Spacer(modifier = Modifier.height(25.dp))
 
                 Button(
-                    onClick = {},
+                    onClick = {
+                        modelStatus =
+                            "Файлы выбраны. Реальный движок замены лица ещё не подключён."
+                    },
                     enabled = videoUri != null && photoUri != null,
                     modifier = Modifier.fillMaxWidth()
                 ) {

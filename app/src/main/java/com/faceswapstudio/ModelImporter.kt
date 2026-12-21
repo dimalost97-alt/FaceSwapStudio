@@ -7,6 +7,7 @@ import java.io.File
 import java.io.FileOutputStream
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
+import ai.onnxruntime.TensorInfo
 
 class ModelImporter(private val context: Context) {
 
@@ -18,15 +19,10 @@ class ModelImporter(private val context: Context) {
             modelsDir.mkdirs()
         }
 
-        val destination = File(
-            modelsDir,
-            "ghost_1_256.onnx"
-        )
+        val destination = File(modelsDir, "ghost_1_256.onnx")
 
         val input = context.contentResolver.openInputStream(uri)
-            ?: throw IllegalStateException(
-                "Не удалось открыть файл модели"
-            )
+            ?: throw IllegalStateException("Не удалось открыть файл модели")
 
         input.use { source ->
             FileOutputStream(destination).use { output ->
@@ -34,20 +30,15 @@ class ModelImporter(private val context: Context) {
             }
         }
 
-        if (!destination.exists() ||
-            destination.length() < 100_000_000L
-        ) {
-            throw IllegalStateException(
-                "Файл модели скопирован не полностью"
-            )
+        if (!destination.exists() || destination.length() < 100_000_000L) {
+            throw IllegalStateException("Файл модели скопирован не полностью")
         }
 
         return destination
     }
 
-    // Проверка модели через ONNX Runtime
+    // Проверка модели и подробный вывод входов/выходов
     fun checkModel(): String {
-
         val model = File(
             context.filesDir,
             "models/ghost_1_256.onnx"
@@ -64,7 +55,6 @@ class ModelImporter(private val context: Context) {
         val environment = OrtEnvironment.getEnvironment()
 
         return try {
-
             val options = OrtSession.SessionOptions()
 
             try {
@@ -75,27 +65,49 @@ class ModelImporter(private val context: Context) {
 
                     buildString {
                         appendLine("GHOST открыта успешно!")
-                        appendLine(
-                            "Размер: ${model.length() / 1048576} МБ"
-                        )
+                        appendLine("Размер: ${model.length() / 1048576} МБ")
+                        appendLine()
 
-                        appendLine("Входы:")
+                        appendLine("========== ВХОДЫ ==========")
 
-                        session.inputInfo.forEach { (name, info) ->
-                            appendLine("$name: ${info.info}")
+                        session.inputInfo.forEach { (name, node) ->
+                            val tensor = node.info as? TensorInfo
+
+                            appendLine("Имя: $name")
+
+                            if (tensor != null) {
+                                appendLine("Тип: ${tensor.type}")
+                                appendLine("Размерность: ${tensor.shape.contentToString()}")
+                            } else {
+                                appendLine("Информация: ${node.info}")
+                            }
+
+                            appendLine()
                         }
 
-                        appendLine("Выходы:")
+                        appendLine("========== ВЫХОДЫ ==========")
 
-                        session.outputInfo.forEach { (name, info) ->
-                            appendLine("$name: ${info.info}")
+                        session.outputInfo.forEach { (name, node) ->
+                            val tensor = node.info as? TensorInfo
+
+                            appendLine("Имя: $name")
+
+                            if (tensor != null) {
+                                appendLine("Тип: ${tensor.type}")
+                                appendLine("Размерность: ${tensor.shape.contentToString()}")
+                            } else {
+                                appendLine("Информация: ${node.info}")
+                            }
+
+                            appendLine()
                         }
+
+                        appendLine("===========================")
                     }
                 }
             } finally {
                 options.close()
             }
-
         } catch (e: Exception) {
             "Ошибка открытия GHOST:\n${e.message}"
         }

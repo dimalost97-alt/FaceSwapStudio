@@ -160,7 +160,55 @@ fun FaceSwapScreen() {
                     enabled = videoUri != null && photoUri != null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Заменить лицо")
+                    Text("Заменить лицо") 
+                    Button(
+    onClick = {
+        val selectedPhoto = photoUri
+
+        if (selectedPhoto == null) {
+            modelStatus = "Сначала выберите фотографию!"
+        } else {
+            checking = true
+            modelStatus = "Ищем лицо на фотографии..."
+
+            Thread {
+                val result = try {
+                    val bitmap = context.contentResolver
+                        .openInputStream(selectedPhoto)
+                        ?.use { stream ->
+                            android.graphics.BitmapFactory.decodeStream(stream)
+                        }
+                        ?: throw Exception("Не удалось открыть фотографию")
+
+                    val detector = FaceDetector(context)
+
+                    try {
+                        detector.loadModelFromAssets()
+                        val faces = detector.detectFaces(bitmap)
+
+                        "Найдено лиц: ${faces.size}"
+                    } finally {
+                        detector.close()
+                        bitmap.recycle()
+                    }
+                } catch (e: Exception) {
+                    "Ошибка: ${e.message}"
+                }
+
+                android.os.Handler(context.mainLooper).post {
+                    modelStatus = result
+                    checking = false
+                }
+            }.start()
+        }
+    },
+    enabled = photoUri != null && !checking,
+    modifier = Modifier.fillMaxWidth()
+) {
+    Text("Найти лицо на фотографии")
+}
+
+Spacer(modifier = Modifier.height(12.dp))
                 }
             }
         }

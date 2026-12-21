@@ -1,5 +1,6 @@
 package com.faceswapstudio
 
+import androidx.compose.ui.graphics.asImageBitmap
 import android.graphics.BitmapFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,9 @@ fun FaceSwapScreen() {
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     var modelStatus by remember {
+       var alignedPreview by remember {
+    mutableStateOf<android.graphics.Bitmap?>(null)
+       }
         mutableStateOf("Модель ещё не проверена")
     }
     var checking by remember { mutableStateOf(false) }
@@ -144,6 +148,13 @@ fun FaceSwapScreen() {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
+                alignedPreview?.let { preview ->
+    androidx.compose.foundation.Image(
+        bitmap = preview.asImageBitmap(),
+        contentDescription = "Выровненное лицо",
+        modifier = Modifier.size(180.dp)
+    )
+                }
                 Text(
                     modelStatus,
                     color = Color(0xFFB8E6C1),
@@ -196,6 +207,14 @@ Thread {
                     bitmap,
                     faces[0]
                 )
+                val previewCopy = alignedFace.copy(
+    android.graphics.Bitmap.Config.ARGB_8888,
+    false
+)
+
+android.os.Handler(context.mainLooper).post {
+    alignedPreview = previewCopy
+}
 
                 val width = alignedFace.width
                 val height = alignedFace.height

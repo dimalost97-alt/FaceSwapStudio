@@ -29,7 +29,6 @@ import kotlin.concurrent.thread
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
             FaceSwapScreen()
         }
@@ -38,51 +37,61 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun FaceSwapScreen() {
-
-    var videoUri by remember {
-        mutableStateOf<Uri?>(null)
-    }
-
-    var photoUri by remember {
-        mutableStateOf<Uri?>(null)
-    }
-
-    var alignedPreview by remember {
-        mutableStateOf<Bitmap?>(null)
-    }
-
+    var videoUri by remember { mutableStateOf<Uri?>(null) }
+    var photoUri by remember { mutableStateOf<Uri?>(null) }
+    var alignedPreview by remember { mutableStateOf<Bitmap?>(null) }
     var modelStatus by remember {
         mutableStateOf("Модель ещё не проверена")
     }
-
-    var checking by remember {
-        mutableStateOf(false)
-    }
+    var checking by remember { mutableStateOf(false) }
+    var ghostModelLoaded by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     val videoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { uri ->
-        videoUri = uri
-    }
+    ) { videoUri = it }
 
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { uri ->
-        photoUri = uri
+    ) {
+        photoUri = it
         alignedPreview = null
         modelStatus = "Фотография выбрана"
     }
 
-    MaterialTheme {
+    val ghostPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && !checking) {
+            checking = true
+            modelStatus = "Импортируем GHOST..."
 
+            thread {
+                val result = try {
+                    val file = ModelImporter(context).importModel(uri)
+                    ghostModelLoaded = true
+                    "GHOST импортирована!\nРазмер: ${
+                        file.length() / (1024 * 1024)
+                    } МБ"
+                } catch (e: Exception) {
+                    "Ошибка импорта: ${e.message}"
+                }
+
+                mainHandler.post {
+                    modelStatus = result
+                    checking = false
+                }
+            }
+        }
+    }
+
+    MaterialTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color(0xFF10131C)
         ) {
-
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -90,29 +99,55 @@ fun FaceSwapScreen() {
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-
                 Text(
-                    text = "FaceSwap Studio",
+                    "FaceSwap Studio",
                     color = Color.White,
                     fontSize = 30.sp
                 )
 
-                Spacer(modifier = Modifier.height(25.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Button(
-                    onClick = {
-                        videoPicker.launch("video/*")
-                    },
+                    onClick = { videoPicker.launch("video/*") },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Выбрать видео")
                 }
 
                 Text(
-                    text = if (videoUri != null)
-                        "Видео загружено ✓"
-                    else
-                        "Видео не выбрано",
+                    if (videoUri != null) "Видео загружено ✓"
+                    else "Видео не выбрано",
+                    color = Color.LightGray
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(
+                    onClick = { photoPicker.launch("image/*") },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Выбрать фотографию лица")
+                }
+
+                Text(
+                    if (photoUri != null) "Фотография загружена ✓"
+                    else "Фото не выбрано",
+                    color = Color.LightGray
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Button(
+                    onClick = { ghostPicker.launch(arrayOf("application/octet-stream", "application/x-onnx", "*/*")) },
+                    enabled = !checking,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Импортировать модель GHOST")
+                }
+
+                Text(
+                    if (ghostModelLoaded) "GHOST скопирована ✓"
+                    else "GHOST ещё не импортирована",
                     color = Color.LightGray
                 )
 
@@ -120,44 +155,22 @@ fun FaceSwapScreen() {
 
                 Button(
                     onClick = {
-                        photoPicker.launch("image/*")
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Выбрать фотографию лица")
-                }
-
-                Text(
-                    text = if (photoUri != null)
-                        "Фотография загружена ✓"
-                    else
-                        "Фото не выбрано",
-                    color = Color.LightGray
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Button(
-                    onClick = {
                         if (checking) return@Button
-
                         checking = true
-                        modelStatus = "Проверяем модель..."
+                        modelStatus = "Проверяем модель SCRFD..."
 
                         thread {
                             val result = try {
                                 val detector = FaceDetector(context)
-
                                 try {
                                     detector.loadModelFromAssets()
-                                    "Модель загружена успешно!\n" +
+                                    "Модель SCRFD загружена!\n" +
                                         detector.getModelInfo()
                                 } finally {
                                     detector.close()
                                 }
-
                             } catch (e: Exception) {
-                                "Ошибка модели: ${e.message}"
+                                "Ошибка: ${e.message}"
                             }
 
                             mainHandler.post {
@@ -172,12 +185,9 @@ fun FaceSwapScreen() {
                     Text("Проверить модель лица")
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
                 Button(
                     onClick = {
                         val selectedPhoto = photoUri
-
                         if (selectedPhoto == null || checking) {
                             return@Button
                         }
@@ -189,33 +199,22 @@ fun FaceSwapScreen() {
                             var preview: Bitmap? = null
 
                             val result = try {
-
                                 val bitmap = context.contentResolver
                                     .openInputStream(selectedPhoto)
-                                    ?.use { stream ->
-                                        BitmapFactory.decodeStream(stream)
-                                    }
-                                    ?: throw Exception(
-                                        "Не удалось открыть фотографию"
-                                    )
+                                    ?.use { BitmapFactory.decodeStream(it) }
+                                    ?: throw Exception("Не удалось открыть фото")
 
                                 try {
                                     val detector = FaceDetector(context)
-
                                     try {
                                         detector.loadModelFromAssets()
-
-                                        val faces =
-                                            detector.detectFaces(bitmap)
+                                        val faces = detector.detectFaces(bitmap)
 
                                         if (faces.isNotEmpty()) {
-
-                                            val aligned =
-                                                FaceAligner().alignFace(
-                                                    bitmap,
-                                                    faces[0]
-                                                )
-
+                                            val aligned = FaceAligner().alignFace(
+                                                bitmap,
+                                                faces[0]
+                                            )
                                             try {
                                                 preview = aligned.copy(
                                                     Bitmap.Config.ARGB_8888,
@@ -226,30 +225,22 @@ fun FaceSwapScreen() {
                                             }
 
                                             "Найдено лиц: ${faces.size}\n" +
-                                                "Выравнивание успешно!\n" +
-                                                "Размер: 112x112"
-
+                                                "Выравнивание успешно!\nРазмер: 112x112"
                                         } else {
                                             "Лицо не найдено"
                                         }
-
                                     } finally {
                                         detector.close()
                                     }
-
                                 } finally {
                                     bitmap.recycle()
                                 }
-
                             } catch (e: Exception) {
                                 "Ошибка: ${e.message}"
                             }
 
                             mainHandler.post {
-                                preview?.let {
-                                    alignedPreview = it
-                                }
-
+                                preview?.let { alignedPreview = it }
                                 modelStatus = result
                                 checking = false
                             }
@@ -261,18 +252,18 @@ fun FaceSwapScreen() {
                     Text("Найти лицо на фотографии")
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                alignedPreview?.let { preview ->
+                alignedPreview?.let {
                     Image(
-                        bitmap = preview.asImageBitmap(),
+                        bitmap = it.asImageBitmap(),
                         contentDescription = "Выровненное лицо",
                         modifier = Modifier.size(180.dp)
                     )
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
+
                 Text(
-                    text = modelStatus,
+                    modelStatus,
                     color = Color(0xFFB8E6C1),
                     fontSize = 13.sp
                 )
@@ -282,8 +273,8 @@ fun FaceSwapScreen() {
                 Button(
                     onClick = {
                         modelStatus =
-                            "Подготовка к замене лица. " +
-                            "Нейросетевой движок ещё не подключён."
+                            "GHOST импортирована: $ghostModelLoaded. " +
+                            "Сам движок замены ещё не подключён."
                     },
                     enabled = videoUri != null &&
                         photoUri != null &&

@@ -47,6 +47,8 @@ class FaceDetector(private val context: Context) {
         return session != null
     
         fun getModelInfo(): String {
+         
+fun getModelInfo(): String {
     val currentSession = session
         ?: return "Модель не загружена"
 
@@ -70,6 +72,11 @@ class FaceDetector(private val context: Context) {
             }
         }
     }
+}
+ 
+            }
+        }
+    }
     }
         }
     }
@@ -79,3 +86,5 @@ class FaceDetector(private val context: Context) {
         session = null
     }
 }
+
+ 

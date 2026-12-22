@@ -30,49 +30,49 @@ import kotlin.concurrent.thread
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            FaceSwapScreen()
-        }
+        setContent { FaceSwapScreen() }
     }
 }
 
 @Composable
 fun FaceSwapScreen() {
     val context = LocalContext.current
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val handler = remember { Handler(Looper.getMainLooper()) }
+    val importer = remember { ModelImporter(context) }
 
     var videoUri by remember { mutableStateOf<Uri?>(null) }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
-    var alignedPreview by remember { mutableStateOf<Bitmap?>(null) }
+    var preview by remember { mutableStateOf<Bitmap?>(null) }
 
-    var modelStatus by remember {
-        mutableStateOf("Модель ещё не проверена")
+    var status by remember {
+        mutableStateOf("Модели ещё не проверены")
     }
 
     var checking by remember { mutableStateOf(false) }
 
-    var ghostModelLoaded by remember {
-        mutableStateOf(
-            File(context.filesDir, "models/ghost_1_256.onnx").exists()
-        )
+    var ghostLoaded by remember {
+        mutableStateOf(File(context.filesDir,
+            "models/ghost_1_256.onnx").exists())
     }
 
-    var ghostModelValid by remember {
-        mutableStateOf(false)
+    var crossfaceLoaded by remember {
+        mutableStateOf(File(context.filesDir,
+            "models/crossface_ghost.onnx").exists())
     }
+
+    var ghostValid by remember { mutableStateOf(false) }
+    var crossfaceValid by remember { mutableStateOf(false) }
 
     val videoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) {
-        videoUri = it
-    }
+    ) { videoUri = it }
 
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) {
         photoUri = it
-        alignedPreview = null
-        modelStatus = "Фотография выбрана"
+        preview = null
+        status = "Фотография выбрана"
     }
 
     val ghostPicker = rememberLauncherForActivityResult(
@@ -80,31 +80,84 @@ fun FaceSwapScreen() {
     ) { uri ->
         if (uri != null && !checking) {
             checking = true
-            modelStatus = "Импортируем GHOST..."
+            status = "Импортируем GHOST..."
 
             thread {
                 var imported = false
-
                 val result = try {
-                    val file = ModelImporter(context).importModel(uri)
+                    val file = importer.importModel(uri)
                     imported = true
-
-                    "GHOST импортирована!\n" +
-                        "Размер: ${file.length() / (1024 * 1024)} МБ\n" +
-                        "Теперь проверь модель."
+                    "GHOST импортирована: ${file.length() / 1048576} МБ"
                 } catch (e: Exception) {
-                    "Ошибка импорта: ${e.message}"
+                    "Ошибка импорта GHOST: ${e.message}"
                 }
 
-                mainHandler.post {
+                handler.post {
                     if (imported) {
-                        ghostModelLoaded = true
-                        ghostModelValid = false
+                        ghostLoaded = true
+                        ghostValid = false
                     }
-
-                    modelStatus = result
+                    status = result
                     checking = false
                 }
+            }
+        }
+    }
+
+    val crossfacePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null && !checking) {
+            checking = true
+            status = "Импортируем CROSSFACE GHOST..."
+
+            thread {
+                var imported = false
+                val result = try {
+                    val file = importer.importCrossfaceModel(uri)
+                    imported = true
+                    "CROSSFACE GHOST импортирована: ${file.length() / 1048576} МБ"
+                } catch (e: Exception) {
+                    "Ошибка импорта CROSSFACE: ${e.message}"
+                }
+
+                handler.post {
+                    if (imported) {
+                        crossfaceLoaded = true
+                        crossfaceValid = false
+                    }
+                    status = result
+                    checking = false
+                }
+            }
+        }
+    }
+
+    fun checkModel(isCrossface: Boolean) {
+        if (checking) return
+
+        checking = true
+        status = if (isCrossface)
+            "Проверяем CROSSFACE GHOST..."
+        else
+            "Проверяем GHOST..."
+
+        thread {
+            val result = try {
+                if (isCrossface) importer.checkCrossfaceModel()
+                else importer.checkModel()
+            } catch (e: Exception) {
+                "Ошибка проверки: ${e.message}"
+            }
+
+            val valid = result.contains("открыта успешно!")
+
+            handler.post {
+                if (isCrossface) crossfaceValid = valid
+                else ghostValid = valid
+
+                status = result
+                checking = false
             }
         }
     }
@@ -157,140 +210,114 @@ fun FaceSwapScreen() {
                     color = Color.LightGray
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Text("ОСНОВНАЯ МОДЕЛЬ GHOST",
+                    color = Color.White)
 
                 Button(
                     onClick = {
-                        ghostPicker.launch(
-                            arrayOf(
-                                "application/octet-stream",
-                                "application/x-onnx",
-                                "*/*"
-                            )
-                        )
+                        ghostPicker.launch(arrayOf("*/*"))
                     },
                     enabled = !checking,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Импортировать модель GHOST")
+                    Text("Импортировать GHOST")
                 }
 
                 Text(
-                    when {
-                        ghostModelValid -> "GHOST проверена ✓"
-                        ghostModelLoaded -> "Файл GHOST найден ✓"
-                        else -> "GHOST ещё не импортирована"
-                    },
+                    if (ghostLoaded) "Файл GHOST найден ✓"
+                    else "GHOST не импортирована",
                     color = Color.LightGray
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
-
                 Button(
-                    onClick = {
-                        if (checking) return@Button
-
-                        checking = true
-                        modelStatus = "Проверяем GHOST через ONNX Runtime..."
-
-                        thread {
-                            val result = try {
-                                ModelImporter(context).checkModel()
-                            } catch (e: Exception) {
-                                "Ошибка проверки GHOST:\n${e.message}"
-                            }
-
-                            val valid = result.startsWith(
-                                "GHOST открыта успешно!"
-                            )
-
-                            mainHandler.post {
-                                ghostModelValid = valid
-                                modelStatus = result
-                                checking = false
-                            }
-                        }
-                    },
-                    enabled = ghostModelLoaded && !checking,
+                    onClick = { checkModel(false) },
+                    enabled = ghostLoaded && !checking,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Проверить GHOST")
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    if (ghostValid) "GHOST открывается ✓"
+                    else "GHOST не проверена",
+                    color = Color.LightGray
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Text("ВСПОМОГАТЕЛЬНАЯ МОДЕЛЬ",
+                    color = Color.White)
 
                 Button(
                     onClick = {
-                        if (checking) return@Button
-
-                        checking = true
-                        modelStatus = "Проверяем модель SCRFD..."
-
-                        thread {
-                            val result = try {
-                                val detector = FaceDetector(context)
-
-                                try {
-                                    detector.loadModelFromAssets()
-                                    "Модель SCRFD загружена!\n" +
-                                        detector.getModelInfo()
-                                } finally {
-                                    detector.close()
-                                }
-                            } catch (e: Exception) {
-                                "Ошибка: ${e.message}"
-                            }
-
-                            mainHandler.post {
-                                modelStatus = result
-                                checking = false
-                            }
-                        }
+                        crossfacePicker.launch(arrayOf("*/*"))
                     },
                     enabled = !checking,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Проверить модель лица (SCRFD)")
+                    Text("Импортировать CROSSFACE GHOST")
                 }
+
+                Text(
+                    if (crossfaceLoaded)
+                        "CROSSFACE GHOST найдена ✓"
+                    else
+                        "CROSSFACE GHOST не импортирована",
+                    color = Color.LightGray
+                )
+
+                Button(
+                    onClick = { checkModel(true) },
+                    enabled = crossfaceLoaded && !checking,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Проверить CROSSFACE GHOST")
+                }
+
+                Text(
+                    if (crossfaceValid)
+                        "CROSSFACE GHOST открывается ✓"
+                    else
+                        "CROSSFACE GHOST не проверена",
+                    color = Color.LightGray
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Button(
                     onClick = {
-                        val selectedPhoto = photoUri
-
-                        if (selectedPhoto == null || checking) {
-                            return@Button
-                        }
+                        if (checking || photoUri == null) return@Button
 
                         checking = true
-                        modelStatus = "Ищем лицо..."
+                        status = "Ищем лицо..."
+
+                        val selectedPhoto = photoUri!!
 
                         thread {
-                            var preview: Bitmap? = null
+                            var resultPreview: Bitmap? = null
 
                             val result = try {
                                 val bitmap = context.contentResolver
                                     .openInputStream(selectedPhoto)
-                                    ?.use {
-                                        BitmapFactory.decodeStream(it)
-                                    }
+                                    ?.use { BitmapFactory.decodeStream(it) }
                                     ?: throw Exception("Не удалось открыть фото")
 
                                 try {
                                     val detector = FaceDetector(context)
-
                                     try {
                                         detector.loadModelFromAssets()
-
                                         val faces = detector.detectFaces(bitmap)
 
                                         if (faces.isNotEmpty()) {
-                                            val aligned = FaceAligner().alignFace(
-                                                bitmap,
-                                                faces[0]
-                                            )
+                                            val aligned =
+                                                FaceAligner().alignFace(
+                                                    bitmap, faces[0]
+                                                )
 
                                             try {
-                                                preview = aligned.copy(
+                                                resultPreview = aligned.copy(
                                                     Bitmap.Config.ARGB_8888,
                                                     false
                                                 )
@@ -298,9 +325,7 @@ fun FaceSwapScreen() {
                                                 aligned.recycle()
                                             }
 
-                                            "Найдено лиц: ${faces.size}\n" +
-                                                "Выравнивание успешно!\n" +
-                                                "Размер: 112x112"
+                                            "Найдено лиц: ${faces.size}\nВыравнивание: 112x112"
                                         } else {
                                             "Лицо не найдено"
                                         }
@@ -314,12 +339,9 @@ fun FaceSwapScreen() {
                                 "Ошибка: ${e.message}"
                             }
 
-                            mainHandler.post {
-                                preview?.let {
-                                    alignedPreview = it
-                                }
-
-                                modelStatus = result
+                            handler.post {
+                                resultPreview?.let { preview = it }
+                                status = result
                                 checking = false
                             }
                         }
@@ -330,7 +352,7 @@ fun FaceSwapScreen() {
                     Text("Найти лицо на фотографии")
                 }
 
-                alignedPreview?.let {
+                preview?.let {
                     Image(
                         bitmap = it.asImageBitmap(),
                         contentDescription = "Выровненное лицо",
@@ -338,25 +360,28 @@ fun FaceSwapScreen() {
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
-                    modelStatus,
+                    status,
                     color = Color(0xFFB8E6C1),
-                    fontSize = 13.sp
+                    fontSize = 12.sp
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
 
                 Button(
                     onClick = {
-                        modelStatus =
-                            "GHOST проверена: $ghostModelValid.\n" +
-                            "Полноценный движок замены лица ещё не подключён."
+                        status =
+                            "Проверка моделей: GHOST=$ghostValid, " +
+                            "CROSSFACE=$crossfaceValid.\n" +
+                            "Механизм замены ещё не подключён."
                     },
                     enabled = videoUri != null &&
                         photoUri != null &&
-                        !checking,
+                        !checking &&
+                        ghostValid &&
+                        crossfaceValid,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Заменить лицо")
